@@ -51,12 +51,12 @@ public class DialogueFontPlugin : BaseUnityPlugin
     {
         Log = Logger;
         Enabled = Config.Bind("General", "Enabled", true, "Enlarge conversation text.");
-        Scale = Config.Bind("General", "Scale", 1.22f, "Text size multiplier (1 = vanilla).");
+        Scale = Config.Bind("General", "Scale", 1.5f, "Text size multiplier (1 = vanilla).");
         Step = Config.Bind("General", "Step", 0.1f, "How much each bigger/smaller key press changes Scale.");
         ToggleKey = Config.Bind("Keys", "ToggleKey", KeyCode.Insert, "Toggle enlarged text on/off.");
         BiggerKey = Config.Bind("Keys", "BiggerKey", KeyCode.PageUp, "Make text bigger.");
         SmallerKey = Config.Bind("Keys", "SmallerKey", KeyCode.PageDown, "Make text smaller.");
-        FontName = Config.Bind("Font", "FontName", "LargeNormal1x", "Name of a game UIFont to draw dialogue with (empty = the game's own 18px MediumNormal). Default: the game's 22px LargeNormal1x at scale 1.22, i.e. its native size. F4 cycles through the options; the log lists them.");
+        FontName = Config.Bind("Font", "FontName", "XLargeBold2x", "Name of a game UIFont to draw dialogue with (empty = the game's own 18px MediumNormal). Default: XLargeBold2x, a 72px high-res font the game loads at 1080p and above, drawn at scale 1.5 (27px, sharp because it is scaled down). If it is not loaded (lower resolutions), the game's own font is used. F4 cycles through the options; the log lists them.");
         FontKey = Config.Bind("Keys", "FontKey", KeyCode.F4, "Cycle through the game's larger fonts.");
 
         if (AnchorField == null) throw new System.MissingFieldException("ConversationManager.thisAnchor");
