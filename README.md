@@ -8,14 +8,14 @@ The game uses Unity 4.3.4, .NET 3.5, NGUI 2.x and BepInEx 5.4.23.6. Plugins are 
 
 | Plugin | What it does | Keys (voice command) |
 |---|---|---|
-| **DialogueFont** | Enlarges conversation text. It scales `ConversationAnchor.textLabel` after `ConversationManager.ShowNodeText` runs, and the text wraps at the same panel edge. It also forces 1920×1080 fullscreen at startup, because the game forgets its resolution between restarts. | Insert on/off ("big text"), PageUp bigger ("text bigger"), PageDown smaller ("text smaller") |
+| **DialogueFont** | Enlarges conversation text. It scales `ConversationAnchor.textLabel` after `ConversationManager.ShowNodeText` runs, and the text wraps at the same panel edge. It also forces 1920×1080 fullscreen at startup, because the game forgets its resolution between restarts. The game's fonts are fixed-size bitmaps, so a scaled 18px font looks soft. F4 switches to one of the game's own larger fonts and draws it at its native size. | Insert on/off ("big text"), PageUp bigger ("text bigger"), PageDown smaller ("text smaller"), F4 cycle sharper fonts ("next font") |
 | **EnemyHighlight** | Gives every visible enemy a strong outline and fill. It runs as a postfix on `HUDManager.UpdateToHitLabels`. | F6 on/off ("enemy glow"), Home brighter red ("glow brighter"), End deeper red ("glow darker") |
 
 Settings are in `BepInEx\config\jarrod.dialoguefont.cfg` and `jarrod.enemyhighlight.cfg`. Live key presses save their changes there. BepInEx rewrites cfg files from memory, so edit them by hand only while the game is closed.
 
 Voice commands for these keys live in a separate Talon config (`shadowrun.talon`).
 
-**Keys the game already uses:** F1–F3 (debug), F5 (quick save), F7 (fullscreen), F8 (resolution, does nothing visible), F9 (quick load), F10/F11 (debug dumps), the keypad and the arrows. SRRVoices uses keypad +/−. Free keys: Insert, Home, End, PageUp, PageDown, F4, F6, F12.
+**Keys the game already uses:** F1–F3 (debug), F5 (quick save), F7 (fullscreen), F8 (resolution, does nothing visible), F9 (quick load), F10/F11 (debug dumps), the keypad and the arrows. SRRVoices uses keypad +/−. Keys these plugins use: Insert, Home, End, PageUp, PageDown, F4, F6. Still free: F12 (Steam screenshot).
 
 ## Workflow
 

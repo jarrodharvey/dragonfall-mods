@@ -5,7 +5,10 @@
 // so scaling the transform makes the text bigger while it still wraps at the same panel edge.
 // The text sits in a scrollable UIDraggablePanel; ConversationManager.ResetTextPanel recomputes its bounds.
 //
-// Live hotkeys (tune mid-conversation, no restart): Insert = on/off, PageUp = bigger, PageDown = smaller.
+// Live hotkeys (tune mid-conversation, no restart): Insert = on/off, PageUp = bigger, PageDown = smaller,
+// F4 = cycle through the game's larger bitmap fonts. NGUI 2.x fonts are fixed-size bitmaps, so scaling
+// the 18px dialogue font blurs it; drawing with a font made at the target size keeps it sharp.
+// Picking a font with F4 also sets Scale so the text is drawn at that font's native size (1:1 texels).
 // (F7-F11 are game keys: fullscreen, resolution, quick load, debug dumps.)
 // Also forces the screen resolution at startup (default 1920x1080 fullscreen), because the game
 // does not keep its resolution across restarts.
@@ -28,6 +31,8 @@ public class DialogueFontPlugin : BaseUnityPlugin
     internal static ConfigEntry<KeyCode> ToggleKey;
     internal static ConfigEntry<KeyCode> BiggerKey;
     internal static ConfigEntry<KeyCode> SmallerKey;
+    internal static ConfigEntry<string> FontName;
+    internal static ConfigEntry<KeyCode> FontKey;
     internal static ConfigEntry<bool> ForceResolution;
     internal static ConfigEntry<int> ResWidth;
     internal static ConfigEntry<int> ResHeight;
@@ -38,6 +43,10 @@ public class DialogueFontPlugin : BaseUnityPlugin
     internal static ConversationManager Current;
     // Original (vanilla) localScale per label instance, so repeated applies never compound.
     static readonly Dictionary<int, Vector3> BaseScales = new Dictionary<int, Vector3>();
+    // Original font per label instance.
+    static readonly Dictionary<int, UIFont> BaseFonts = new Dictionary<int, UIFont>();
+    // Base font first, then every loaded UIFont larger than it, smallest first. Built on first use.
+    static List<UIFont> Candidates;
 
     static readonly FieldInfo AnchorField = AccessTools.Field(typeof(ConversationManager), "thisAnchor");
     static readonly MethodInfo ResetTextPanelMethod = AccessTools.Method(typeof(ConversationManager), "ResetTextPanel", null, null);
@@ -51,6 +60,8 @@ public class DialogueFontPlugin : BaseUnityPlugin
         ToggleKey = Config.Bind("Keys", "ToggleKey", KeyCode.Insert, "Toggle enlarged text on/off.");
         BiggerKey = Config.Bind("Keys", "BiggerKey", KeyCode.PageUp, "Make text bigger.");
         SmallerKey = Config.Bind("Keys", "SmallerKey", KeyCode.PageDown, "Make text smaller.");
+        FontName = Config.Bind("Font", "FontName", "", "Name of a game UIFont to draw dialogue with (empty = the game's own font). F4 cycles through the options; the log lists them.");
+        FontKey = Config.Bind("Keys", "FontKey", KeyCode.F4, "Cycle through the game's larger fonts.");
         ForceResolution = Config.Bind("Resolution", "ForceResolution", true, "Set the resolution below at startup (the game forgets it between restarts).");
         ResWidth = Config.Bind("Resolution", "Width", 1920, "Startup width in pixels.");
         ResHeight = Config.Bind("Resolution", "Height", 1080, "Startup height in pixels.");
@@ -85,6 +96,13 @@ public class DialogueFontPlugin : BaseUnityPlugin
             changed = true;
         }
 
+        else if (Input.GetKeyDown(FontKey.Value) && Current != null)
+        {
+            CycleFont(Current);
+            Enabled.Value = true;
+            changed = true;
+        }
+
         if (changed) Log.LogInfo("Dialogue text " + (Enabled.Value ? "ON" : "OFF") + ", scale " + Scale.Value);
 
         // Re-check every frame: catches hotkeys, a freshly instantiated anchor, or the game resetting the label.
@@ -111,6 +129,62 @@ public class DialogueFontPlugin : BaseUnityPlugin
         Log.LogInfo("Resolution check done: " + Screen.width + "x" + Screen.height + (Screen.fullScreen ? " fullscreen" : " windowed"));
     }
 
+    static UIFont LabelBaseFont(ConversationManager mgr)
+    {
+        ConversationAnchor anchor = AnchorField.GetValue(mgr) as ConversationAnchor;
+        if (anchor == null || anchor.textLabel == null) return null;
+        UIFont f;
+        if (BaseFonts.TryGetValue(anchor.textLabel.GetInstanceID(), out f)) return f;
+        return anchor.textLabel.font;
+    }
+
+    static void BuildCandidates(UIFont baseFont)
+    {
+        Candidates = new List<UIFont>();
+        Candidates.Add(baseFont);
+        List<UIFont> bigger = new List<UIFont>();
+        Object[] all = Resources.FindObjectsOfTypeAll(typeof(UIFont));
+        Log.LogInfo("Loaded UIFonts (" + all.Length + "), base font '" + baseFont.name + "' size " + baseFont.size + ":");
+        foreach (Object o in all)
+        {
+            UIFont f = o as UIFont;
+            if (f == null) continue;
+            Texture tex = f.texture;
+            Log.LogInfo("  font '" + f.name + "' size " + f.size
+                + (f.replacement != null ? " -> replacement '" + f.replacement.name + "'" : "")
+                + (tex != null ? ", texture '" + tex.name + "' " + tex.width + "x" + tex.height : ""));
+            if (f != baseFont && f.replacement == null && f.size > baseFont.size) bigger.Add(f);
+        }
+        bigger.Sort(delegate(UIFont a, UIFont b) { return a.size.CompareTo(b.size); });
+        Candidates.AddRange(bigger);
+    }
+
+    static void CycleFont(ConversationManager mgr)
+    {
+        UIFont baseFont = LabelBaseFont(mgr);
+        if (baseFont == null) return;
+        if (Candidates == null) BuildCandidates(baseFont);
+        int idx = 0;
+        for (int i = 0; i < Candidates.Count; i++)
+            if (Candidates[i].name == FontName.Value) idx = i;
+        if (FontName.Value == "") idx = 0;
+        idx = (idx + 1) % Candidates.Count;
+        UIFont next = Candidates[idx];
+        FontName.Value = idx == 0 ? "" : next.name;
+        // Draw at the font's native pixel size so its bitmap is not stretched.
+        Scale.Value = Round((float)next.size / baseFont.size);
+        Log.LogInfo("Dialogue font " + (idx + 1) + "/" + Candidates.Count + ": '" + next.name + "' size " + next.size + " (scale " + Scale.Value + ")");
+    }
+
+    static UIFont WantedFont(UIFont baseFont)
+    {
+        if (!Enabled.Value || FontName.Value == "") return baseFont;
+        if (Candidates == null) BuildCandidates(baseFont);
+        foreach (UIFont f in Candidates)
+            if (f.name == FontName.Value) return f;
+        return baseFont;
+    }
+
     static float Round(float v)
     {
         return Mathf.Round(v * 100f) / 100f;
@@ -133,9 +207,23 @@ public class DialogueFontPlugin : BaseUnityPlugin
             Log.LogInfo("Captured dialogue label base scale " + baseScale + ", maxLineWidth " + label.lineWidth);
         }
 
+        UIFont baseFont;
+        if (!BaseFonts.TryGetValue(id, out baseFont))
+        {
+            baseFont = label.font;
+            BaseFonts[id] = baseFont;
+        }
+        UIFont wantFont = WantedFont(baseFont);
+        bool fontChanged = false;
+        if (label.font != wantFont)
+        {
+            label.font = wantFont;
+            fontChanged = true;
+        }
+
         float s = Enabled.Value ? Scale.Value : 1f;
         Vector3 want = new Vector3(baseScale.x * s, baseScale.y * s, baseScale.z);
-        if (t.localScale != want)
+        if (t.localScale != want || fontChanged)
         {
             t.localScale = want;
             label.MarkAsChanged();
@@ -159,7 +247,7 @@ public class DialogueFontPlugin : BaseUnityPlugin
             clip = cr.z + "x" + cr.w;
             clipH = cr.w;
         }
-        Log.LogInfo("Layout: label scale " + sc.x + ", text " + (rel.x * sc.x) + "x" + textH
+        Log.LogInfo("Layout: font '" + (label.font != null ? label.font.name + "' size " + label.font.size : "?'") + ", label scale " + sc.x + ", text " + (rel.x * sc.x) + "x" + textH
             + "px, wrap " + label.lineWidth + "px, panel clip " + clip
             + (clipH > 0f && textH > clipH ? "  (OVERFLOWS - scrolls)" : ""));
     }
