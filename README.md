@@ -27,6 +27,7 @@ Voice commands for these keys live in a separate Talon config (`shadowrun.talon`
 ./deploy.sh launch     # start Steam + the game in the desktop session (not ssh's hidden session 0)
 ./deploy.sh log        # BepInEx log lines for plugin load / layout / errors
 ./deploy.sh log 'Resolution|Exception'
+./deploy.sh resolution 1920 1080   # set the Windows display resolution (runs in the desktop session)
 ```
 
 ## Reading game code
