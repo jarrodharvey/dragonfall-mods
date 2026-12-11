@@ -1,0 +1,34 @@
+# dragonfall-mods
+
+BepInEx plugins for **Shadowrun: Dragonfall Director's Cut**, running on a Windows PC and streamed to a Mac via Sunshine/Moonlight.
+
+The game uses Unity 4.3.4, .NET 3.5, NGUI 2.x and BepInEx 5.4.23.6. Plugins are compiled on the Windows PC with `C:\Windows\Microsoft.NET\Framework\v3.5\csc.exe`, which only supports C# 3: no optional or named arguments.
+
+## Plugins
+
+| Plugin | What it does | Keys (voice command) |
+|---|---|---|
+| **DialogueFont** | Enlarges conversation text. It scales `ConversationAnchor.textLabel` after `ConversationManager.ShowNodeText` runs, and the text wraps at the same panel edge. It also forces 1920×1080 fullscreen at startup, because the game forgets its resolution between restarts. | Insert on/off ("big text"), PageUp bigger ("text bigger"), PageDown smaller ("text smaller") |
+| **EnemyHighlight** | Gives every visible enemy a strong outline and fill. It runs as a postfix on `HUDManager.UpdateToHitLabels`. | F6 on/off ("enemy glow"), Home brighter red ("glow brighter"), End deeper red ("glow darker") |
+
+Settings are in `BepInEx\config\jarrod.dialoguefont.cfg` and `jarrod.enemyhighlight.cfg`. Live key presses save their changes there. BepInEx rewrites cfg files from memory, so edit them by hand only while the game is closed.
+
+Voice commands for these keys live in a separate Talon config (`shadowrun.talon`).
+
+**Keys the game already uses:** F1–F3 (debug), F5 (quick save), F7 (fullscreen), F8 (resolution, does nothing visible), F9 (quick load), F10/F11 (debug dumps), the keypad and the arrows. SRRVoices uses keypad +/−. Free keys: Insert, Home, End, PageUp, PageDown, F4, F6, F12.
+
+## Workflow
+
+`deploy.sh` reaches the PC through an ssh host alias. Set `DFMODS_HOST` to yours; the default is `beagler`.
+
+```zsh
+./deploy.sh build      # copy sources + scripts to %USERPROFILE%\dfmods on the PC and compile (fine while the game runs)
+./deploy.sh install    # copy the DLLs into BepInEx\plugins (the game must be closed: loaded DLLs are locked)
+./deploy.sh launch     # start Steam + the game in the desktop session (not ssh's hidden session 0)
+./deploy.sh log        # BepInEx log lines for plugin load / layout / errors
+./deploy.sh log 'Resolution|Exception'
+```
+
+## Reading game code
+
+No decompiler is installed. Use the Python packages `dnfile` and `dncil` on a copy of `Dragonfall_Data\Managed\Assembly-CSharp.dll`. Pass a method's RVA straight to `pe.get_data`; don't convert it to a file offset first.
