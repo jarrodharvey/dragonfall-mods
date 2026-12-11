@@ -10,8 +10,8 @@
 // the 18px dialogue font blurs it; drawing with a font made at the target size keeps it sharp.
 // Picking a font with F4 also sets Scale so the text is drawn at that font's native size (1:1 texels).
 // (F7-F11 are game keys: fullscreen, resolution, quick load, debug dumps.)
-// Also forces the screen resolution at startup (default 1920x1080 fullscreen), because the game
-// does not keep its resolution across restarts.
+// Resolution is not handled here: the SRRVoices plugin (BorderlessFullscreen) sizes the game window to the
+// monitor as Windows reports it. The plugin only logs the display modes at startup, for diagnosis.
 // Config: BepInEx/config/jarrod.dialoguefont.cfg
 
 using System.Collections;
@@ -33,10 +33,6 @@ public class DialogueFontPlugin : BaseUnityPlugin
     internal static ConfigEntry<KeyCode> SmallerKey;
     internal static ConfigEntry<string> FontName;
     internal static ConfigEntry<KeyCode> FontKey;
-    internal static ConfigEntry<bool> ForceResolution;
-    internal static ConfigEntry<int> ResWidth;
-    internal static ConfigEntry<int> ResHeight;
-    internal static ConfigEntry<bool> ResFullscreen;
     internal static BepInEx.Logging.ManualLogSource Log;
 
     // The live conversation manager, captured when it shows a node.
@@ -62,16 +58,12 @@ public class DialogueFontPlugin : BaseUnityPlugin
         SmallerKey = Config.Bind("Keys", "SmallerKey", KeyCode.PageDown, "Make text smaller.");
         FontName = Config.Bind("Font", "FontName", "", "Name of a game UIFont to draw dialogue with (empty = the game's own font). F4 cycles through the options; the log lists them.");
         FontKey = Config.Bind("Keys", "FontKey", KeyCode.F4, "Cycle through the game's larger fonts.");
-        ForceResolution = Config.Bind("Resolution", "ForceResolution", true, "Set the resolution below at startup (the game forgets it between restarts).");
-        ResWidth = Config.Bind("Resolution", "Width", 1920, "Startup width in pixels.");
-        ResHeight = Config.Bind("Resolution", "Height", 1080, "Startup height in pixels.");
-        ResFullscreen = Config.Bind("Resolution", "Fullscreen", true, "Startup in fullscreen.");
 
         if (AnchorField == null) throw new System.MissingFieldException("ConversationManager.thisAnchor");
         if (ResetTextPanelMethod == null) throw new System.MissingMethodException("ConversationManager.ResetTextPanel");
 
         Harmony.CreateAndPatchAll(typeof(ShowNodeTextPatch), "jarrod.dialoguefont");
-        if (ForceResolution.Value) StartCoroutine(EnforceResolution());
+        StartCoroutine(LogResolutions());
         Log.LogInfo("Dialogue Font loaded (scale " + Scale.Value + ", enabled " + Enabled.Value + ")");
     }
 
@@ -109,24 +101,17 @@ public class DialogueFontPlugin : BaseUnityPlugin
         if (Current != null) Apply(Current, changed);
     }
 
-    // The game applies its own stored resolution during startup, so apply ours after that, then
-    // re-check a few times over the first ~30 seconds in case the game re-applies its own later.
-    IEnumerator EnforceResolution()
+    // Log what Windows reports, so a wrong saved resolution can be diagnosed from the log.
+    IEnumerator LogResolutions()
     {
-        int w = ResWidth.Value, h = ResHeight.Value;
-        bool fs = ResFullscreen.Value;
-        yield return new WaitForSeconds(2f);
-        for (int i = 0; i < 6; i++)
-        {
-            if (Screen.width != w || Screen.height != h || Screen.fullScreen != fs)
-            {
-                Log.LogInfo("Resolution " + Screen.width + "x" + Screen.height + (Screen.fullScreen ? " fullscreen" : " windowed")
-                    + " -> setting " + w + "x" + h + (fs ? " fullscreen" : " windowed"));
-                Screen.SetResolution(w, h, fs);
-            }
-            yield return new WaitForSeconds(5f);
-        }
-        Log.LogInfo("Resolution check done: " + Screen.width + "x" + Screen.height + (Screen.fullScreen ? " fullscreen" : " windowed"));
+        yield return new WaitForSeconds(3f);
+        Resolution[] modes = Screen.resolutions;
+        string list = "";
+        for (int i = 0; i < modes.Length; i++) list += (i > 0 ? ", " : "") + i + ":" + modes[i].width + "x" + modes[i].height;
+        Log.LogInfo("Display " + Screen.currentResolution.width + "x" + Screen.currentResolution.height
+            + ", game " + Screen.width + "x" + Screen.height + (Screen.fullScreen ? " fullscreen" : " windowed")
+            + ", saved mode index windowed " + Settings.ResolutionWindowed + " / fullscreen " + Settings.ResolutionFullScreen
+            + ". Modes: " + list);
     }
 
     static UIFont LabelBaseFont(ConversationManager mgr)
@@ -262,3 +247,4 @@ static class ShowNodeTextPatch
         DialogueFontPlugin.Apply(__instance, false);
     }
 }
+
